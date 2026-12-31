@@ -139,6 +139,10 @@ export class Tooltip extends DivOverlay {
 			events.preclick = this.close;
 		}
 
+		if (!(this.options.direction in directions)) {
+			events.moveend = this._keepInView;
+		}
+
 		return events;
 	}
 
@@ -184,6 +188,23 @@ export class Tooltip extends DivOverlay {
 
 		const pos = this._map._snapLayerPoint(this._map.latLngToLayerPoint(/** @type {LatLng} */ (this._latlng)));
 		this._setPosition(pos);
+	}
+
+	// auto: after a pan, change sides only when the tooltip sticks out of the map and the other side has more room,
+	// so that labels near the center don't jump on every small pan
+	_keepInView() {
+		if (!this._map) { return; }
+
+		const pos = this._map.latLngToLayerPoint(/** @type {LatLng} */ (this._latlng)),
+		opensRight = this._container.classList.contains('leaflet-tooltip-right'),
+		moreRoomRight = pos.x <= this._map._getCenterLayerPoint().x;
+
+		if (opensRight === moreRoomRight) { return; } // nothing to gain, and no need to measure the tooltip
+
+		const tooltip = this._container.getBoundingClientRect(),
+		map = this._map.getContainer().getBoundingClientRect();
+
+		if (opensRight ? tooltip.right > map.right : tooltip.left < map.left) { this._updatePosition(); }
 	}
 
 	/**

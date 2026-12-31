@@ -344,6 +344,57 @@ describe('Tooltip', () => {
 		expect(layer._tooltip._container.classList.contains('leaflet-interactive')).to.be.false;
 	});
 
+	describe('auto direction after a pan', () => {
+		const side = tooltip => ['left', 'right'].filter(d => tooltip.getElement().classList.contains(`leaflet-tooltip-${d}`)).join();
+		const fits = (tooltip) => {
+			const box = tooltip.getElement().getBoundingClientRect(), view = container.getBoundingClientRect();
+			return box.left >= view.left && box.right <= view.right;
+		};
+
+		it('keeps its side while the tooltip still fits', () => {
+			const tooltip = new Marker(center).bindTooltip('Tooltip', {permanent: true}).addTo(map).getTooltip();
+			expect(side(tooltip)).to.equal('right');
+
+			for (const x of [-20, 40, -40, 40, -60]) {
+				map.panBy([x, 0], {animate: false});
+				expect(side(tooltip)).to.equal('right');
+				expect(fits(tooltip)).to.be.true;
+			}
+		});
+
+		it('changes sides once the tooltip would stick out of the map, in both directions', () => {
+			const tooltip = new Marker(center).bindTooltip('Tooltip', {permanent: true}).addTo(map).getTooltip();
+
+			map.panBy([-180, 0], {animate: false}); // the marker is now 20px from the right edge
+			expect(side(tooltip)).to.equal('left');
+			expect(fits(tooltip)).to.be.true;
+
+			map.panBy([200, 0], {animate: false}); // 20px left of the center: still fits on the left
+			expect(side(tooltip)).to.equal('left');
+			expect(fits(tooltip)).to.be.true;
+
+			map.panBy([160, 0], {animate: false}); // 20px from the left edge
+			expect(side(tooltip)).to.equal('right');
+			expect(fits(tooltip)).to.be.true;
+		});
+
+		it('stays on the roomier side when a long tooltip fits on neither', () => {
+			const tooltip = new Marker(center).bindTooltip('A long tooltip '.repeat(30), {permanent: true}).addTo(map).getTooltip();
+
+			map.panBy([-50, 0], {animate: false});
+			expect(side(tooltip)).to.equal('left');
+			map.panBy([20, 0], {animate: false});
+			expect(side(tooltip)).to.equal('left');
+		});
+
+		it('leaves fixed directions alone', () => {
+			const tooltip = new Marker(center).bindTooltip('Tooltip', {permanent: true, direction: 'right'}).addTo(map).getTooltip();
+
+			map.panBy([-180, 0], {animate: false});
+			expect(side(tooltip)).to.equal('right');
+		});
+	});
+
 	it('can be forced on left direction', () => {
 		const layer = new Marker(center).addTo(map);
 		const spy = sinon.spy();
